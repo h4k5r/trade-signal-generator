@@ -131,32 +131,22 @@ def get_technical_data(
     last_atr       = float(atr_series.iloc[-1]) if not pd.isna(atr_series.iloc[-1]) else None
     atr_pct        = (last_atr / last_close * 100) if (last_atr and last_close) else None
 
-    # ---- Build values dict (raw numbers) --------------------------------
+    # ---- Build values dict (matching grades keys) ------------------------
     values = {
-        "symbol":          symbol,
-        "last_close":      last_close,
-        # Trend
-        "sma20":           last_sma20,
-        "sma50":           last_sma50,
-        "sma200":          last_sma200,
-        "ema12":           last_ema12,
-        "ema26":           last_ema26,
-        # Momentum
-        "rsi":             last_rsi,
-        "macd":            last_macd,
-        "macd_signal":     last_macd_signal,
-        "macd_hist":       last_macd_hist,
-        "stoch_k":         last_stoch_k,
-        "stoch_d":         last_stoch_d,
-        # Volume
-        "obv":             last_obv,
-        "volume":          last_volume,
-        "volume_ma20":     last_vol_ma20,
-        # Volatility
-        "bb_upper":        last_bb_upper,
-        "bb_lower":        last_bb_lower,
-        "atr":             last_atr,
-        "atr_pct":         atr_pct,
+        "symbol": symbol,
+        "last_close": last_close,
+        "price_above_sma20": last_sma20,
+        "price_above_sma50": last_sma50,
+        "price_above_sma200": last_sma200,
+        "golden_cross": f"{last_sma50:.2f} / {last_sma200:.2f}" if (last_sma50 is not None and last_sma200 is not None) else "N/A",
+        "rsi_signal": last_rsi,
+        "macd_signal": last_macd,
+        "stoch_signal": last_stoch_k,
+        "ema_crossover": f"{last_ema12:.2f} / {last_ema26:.2f}" if (last_ema12 is not None and last_ema26 is not None) else "N/A",
+        "obv_trend": "Rising" if obv_slope else ("Falling" if obv_slope is False else "N/A"),
+        "volume_above_avg": last_volume,
+        "bb_signal": "In Bands" if (last_bb_lower is not None and last_bb_upper is not None and last_bb_lower <= last_close <= last_bb_upper) else "Out of Bands",
+        "atr_risk": atr_pct,
     }
 
     # ---- Grade each indicator -------------------------------------------

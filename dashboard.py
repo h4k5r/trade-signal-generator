@@ -170,11 +170,12 @@ def radar_chart(scores: dict) -> go.Figure:
     )
     return fig
 
-def grade_table(df_grades: pd.DataFrame, exclude=("symbol", "last_close", "price")) -> go.Figure:
+def grade_table(df_grades: pd.DataFrame, df_values: pd.DataFrame = None, exclude=("symbol", "last_close", "price")) -> go.Figure:
     """Render a colour-coded grade table."""
     skip = set(exclude)
     cols = [c for c in df_grades.columns if c not in skip]
     row = df_grades.iloc[0]
+    row_val = df_values.iloc[0] if df_values is not None else None
 
     colours = []
     for c in cols:
@@ -183,24 +184,54 @@ def grade_table(df_grades: pd.DataFrame, exclude=("symbol", "last_close", "price
         elif v == "Fail": colours.append("#ef4444")
         else:             colours.append("#64748b")
 
+    vals_str = []
+    for c in cols:
+        if row_val is not None and c in row_val.index:
+            val = row_val[c]
+            if isinstance(val, (int, float)) and pd.notna(val):
+                vals_str.append(f"{val:.2f}")
+            else:
+                vals_str.append(str(val))
+        else:
+            vals_str.append("")
+
+    if df_values is not None:
+        columnwidth = [2, 1, 1]
+        header_values = ["<b>Indicator</b>", "<b>Value</b>", "<b>Grade</b>"]
+        cells_values = [
+            [c.replace("_", " ").title() for c in cols],
+            vals_str,
+            [row[c] for c in cols],
+        ]
+        fill_color_cells = ["#0e1117", "#0e1117", ["rgba(34,197,94,0.13)" if row[c] == "Pass"
+                                else "rgba(239,68,68,0.13)" if row[c] == "Fail"
+                                else "rgba(100,116,139,0.13)" for c in cols]]
+        font_color_cells = ["#f1f5f9", "#f1f5f9", colours]
+    else:
+        columnwidth = [2, 1]
+        header_values = ["<b>Indicator</b>", "<b>Grade</b>"]
+        cells_values = [
+            [c.replace("_", " ").title() for c in cols],
+            [row[c] for c in cols],
+        ]
+        fill_color_cells = ["#0e1117", ["rgba(34,197,94,0.13)" if row[c] == "Pass"
+                                else "rgba(239,68,68,0.13)" if row[c] == "Fail"
+                                else "rgba(100,116,139,0.13)" for c in cols]]
+        font_color_cells = ["#f1f5f9", colours]
+
     fig = go.Figure(go.Table(
-        columnwidth=[2, 1],
+        columnwidth=columnwidth,
         header=dict(
-            values=["<b>Indicator</b>", "<b>Grade</b>"],
+            values=header_values,
             fill_color="#1e2130",
             font=dict(color="#94a3b8", size=12),
             align="left",
             line_color="#334155",
         ),
         cells=dict(
-            values=[
-                [c.replace("_", " ").title() for c in cols],
-                [row[c] for c in cols],
-            ],
-            fill_color=["#0e1117", ["rgba(34,197,94,0.13)" if row[c] == "Pass"
-                                    else "rgba(239,68,68,0.13)" if row[c] == "Fail"
-                                    else "rgba(100,116,139,0.13)" for c in cols]],
-            font=dict(color=["#f1f5f9", colours], size=12),
+            values=cells_values,
+            fill_color=fill_color_cells,
+            font=dict(color=font_color_cells, size=12),
             align="left",
             line_color="#334155",
             height=28,
@@ -353,7 +384,9 @@ with st.spinner(f"Analysing **{symbol}** … this may take 15–30 seconds"):
         summary      = result["summary"].iloc[0]
         price_targets = result["price_targets"]
         fund_grades  = result["fundamental"]["grades"]
+        fund_values  = result["fundamental"]["values"]
         tech_grades  = result["technical"]["grades"]
+        tech_values  = result["technical"]["values"]
         sent_values  = result["sentiment"]["values"]
         sent_grades  = result["sentiment"]["grades"]
         articles_df  = get_scored_articles(symbol, max_articles=max_articles)
@@ -475,7 +508,7 @@ if fund_grades is not None:
         fs = float(f_sig["fundamental_score"])
         fp = f_sig["pipeline_status"]
         st.markdown(f"Score: **{fs:.1f}%** &nbsp;|&nbsp; Status: <span style='color:{signal_colour(fp)};font-weight:700'>{fp}</span>", unsafe_allow_html=True)
-    st.plotly_chart(grade_table(fund_grades), use_container_width=True)
+    st.plotly_chart(grade_table(fund_grades, fund_values), use_container_width=True)
 
 st.markdown("### 📊 Technical Grades")
 if tech_grades is not None:
@@ -484,7 +517,7 @@ if tech_grades is not None:
         ts = float(t_sig["technical_score"])
         tp = t_sig["pipeline_status"]
         st.markdown(f"Score: **{ts:.1f}%** &nbsp;|&nbsp; Status: <span style='color:{signal_colour(tp)};font-weight:700'>{tp}</span>", unsafe_allow_html=True)
-    st.plotly_chart(grade_table(tech_grades, exclude=("symbol","last_close")), use_container_width=True)
+    st.plotly_chart(grade_table(tech_grades, tech_values, exclude=("symbol","last_close")), use_container_width=True)
 
 st.markdown("---")
 
