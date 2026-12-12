@@ -24,6 +24,17 @@ docker compose up -d --build
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
+## Localhost URLs & API Endpoints
+All routes are served through the Nginx frontend on port `3000` (with `/api/*` reverse-proxied to the internal `backend:8000` container):
+
+- **Terminal UI**: `http://localhost:3000`
+- **Health & Scheduler**: `GET http://localhost:3000/api/health`
+- **News & Filings Wire**: `GET http://localhost:3000/api/news` *(query params: `source`, `category`, `sentiment`, `impact`, `q`, `limit`, `offset`)*
+- **Decision Signals & Active Symbols**: `GET http://localhost:3000/api/signals/summary`
+- **Source Scrape Status**: `GET http://localhost:3000/api/sources`
+- **NSE Market Benchmarks**: `GET http://localhost:3000/api/market/ticker`
+- **Manual Scrape Sync**: `POST http://localhost:3000/api/scrape/refresh`
+
 ## Configuration
 Copy `.env.example` to `.env` if you want to customize the scrape cadence:
 
