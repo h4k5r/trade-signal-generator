@@ -2,10 +2,12 @@ from app.db import (
     count_articles,
     get_signals_summary,
     get_source_statuses,
+    get_sync_config,
     init_db,
     insert_articles,
     query_articles,
     record_scrape_run,
+    save_sync_config,
 )
 from app.scrapers.bse_scraper import parse_bse_payload
 from app.scrapers.rss_scraper import parse_rss_content
@@ -125,3 +127,10 @@ def test_signals_summary_and_count(tmp_path):
     summary = get_signals_summary(db_path=db_file)
     assert summary["sentiment_counts"]["TOTAL"] == 2
     assert len(summary["top_tickers"]) == 2
+
+    cfg = get_sync_config(db_path=db_file)
+    assert cfg["enabled"] is True
+    assert cfg["interval_minutes"] == 20
+    updated = save_sync_config(False, 10, db_path=db_file)
+    assert updated == {"enabled": False, "interval_minutes": 10}
+    assert get_sync_config(db_path=db_file) == {"enabled": False, "interval_minutes": 10}

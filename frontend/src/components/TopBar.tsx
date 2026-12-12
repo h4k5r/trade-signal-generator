@@ -9,6 +9,7 @@ interface TopBarProps {
   scheduler: SchedulerState | null;
   isRefreshing: boolean;
   onRefresh: () => void;
+  onUpdateAutoSync: (enabled: boolean, intervalMinutes: number) => void;
   quotes: MarketQuote[];
   signals: SignalsSummary | null;
   onQuickTickerFilter: (ticker: string) => void;
@@ -31,6 +32,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   scheduler,
   isRefreshing,
   onRefresh,
+  onUpdateAutoSync,
   quotes,
   signals,
   onQuickTickerFilter,
@@ -94,13 +96,51 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
         </div>
 
-        {/* Clock, Countdown & Sync */}
-        <div className="flex items-center gap-3 shrink-0 font-mono text-xs">
+        {/* Clock, Countdown, Auto Sync & Sync */}
+        <div className="flex items-center gap-2.5 shrink-0 font-mono text-xs">
           <div className="hidden md:flex flex-col items-end leading-tight">
             <span className="text-terminal-text tabular-nums">{istClock} IST</span>
             <span className="text-[10px] text-terminal-muted tabular-nums">
-              NEXT SCRAPE {countdown}
+              {scheduler?.auto_sync_enabled === false
+                ? "AUTO SYNC PAUSED"
+                : `NEXT SCRAPE ${countdown}`}
             </span>
+          </div>
+
+          <div className="flex items-center border border-terminal-border bg-terminal-bg">
+            <button
+              onClick={() =>
+                onUpdateAutoSync(
+                  !(scheduler?.auto_sync_enabled ?? true),
+                  scheduler?.interval_minutes ?? 20
+                )
+              }
+              title="Toggle scheduled background auto-sync"
+              className={`px-2 py-1 text-[11px] font-bold transition-colors ${
+                scheduler?.auto_sync_enabled ?? true
+                  ? "text-terminal-green bg-terminal-green/10 hover:bg-terminal-green/20"
+                  : "text-terminal-red bg-terminal-red/10 hover:bg-terminal-red/20"
+              }`}
+            >
+              AUTO:{scheduler?.auto_sync_enabled ?? true ? "ON" : "OFF"}
+            </button>
+            <select
+              value={scheduler?.interval_minutes ?? 20}
+              onChange={(e) =>
+                onUpdateAutoSync(
+                  scheduler?.auto_sync_enabled ?? true,
+                  Number(e.target.value)
+                )
+              }
+              title="Auto-sync interval"
+              className="bg-terminal-bg text-terminal-amber text-[11px] px-1.5 py-1 border-l border-terminal-border outline-none cursor-pointer"
+            >
+              {[5, 10, 15, 20, 30, 60].map((m) => (
+                <option key={m} value={m}>
+                  {m}m
+                </option>
+              ))}
+            </select>
           </div>
 
           <button

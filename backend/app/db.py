@@ -89,6 +89,14 @@ def init_db(db_path: Optional[str] = None) -> None:
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_scrape_runs_source_ran ON scrape_runs(source, ran_at DESC);"
         )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS app_config (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            );
+            """
+        )
         conn.commit()
 
 
@@ -157,6 +165,37 @@ def record_scrape_run(
             (source, status, items_added, error_message[:500], utc_now_iso()),
         )
         conn.commit()
+
+
+def get_sync_config(db_path: Optional[str] = None) -> dict[str, Any]:
+    with get_conn(db_path) as conn:
+        rows = conn.execute(
+            "SELECT key, value FROM app_config WHERE key IN ('auto_sync_enabled', 'interval_minutes')"
+        ).fetchall()
+    data = {r["key"]: r["value"] for r in rows}
+    enabled = data.get("auto_sync_enabled", "true").lower() == "true"
+    try:
+        interval = int(data.get("interval_minutes", settings.scrape_interval_minutes))
+    except ValueError:
+        interval = settings.scrape_interval_minutes
+    return {"enabled": enabled, "interval_minutes": max(5, min(interval, 1440))}
+
+
+def save_sync_config(
+    enabled: bool, interval_minutes: int, db_path: Optional[str] = None
+) -> dict[str, Any]:
+    clamped = max(5, min(int(interval_minutes), 1440))
+    with get_conn(db_path) as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO app_config (key, value) VALUES ('auto_sync_enabled', ?)",
+            ("true" if enabled else "false",),
+        )
+        conn.execute(
+            "INSERT OR REPLACE INTO app_config (key, value) VALUES ('interval_minutes', ?)",
+            (str(clamped),),
+        )
+        conn.commit()
+    return {"enabled": enabled, "interval_minutes": clamped}
 
 
 def get_last_scrape_time(db_path: Optional[str] = None) -> Optional[datetime]:

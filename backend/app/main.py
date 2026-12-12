@@ -4,6 +4,7 @@ from typing import Optional
 
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 
 from app.db import (
     count_articles,
@@ -17,6 +18,7 @@ from app.scheduler import (
     run_all_scrapers,
     start_scheduler,
     stop_scheduler,
+    update_auto_sync,
 )
 from app.scrapers.market_data import get_market_quotes
 
@@ -106,6 +108,22 @@ async def list_sources():
 async def trigger_refresh(since: Optional[str] = Query(default=None)):
     result = await run_all_scrapers(since=since)
     return {"result": result, "scheduler": get_scheduler_state()}
+
+
+class SyncConfigPayload(BaseModel):
+    enabled: bool = True
+    interval_minutes: int = Field(default=20, ge=5, le=1440)
+
+
+@app.get("/api/scrape/config")
+async def get_scrape_config():
+    return {"scheduler": get_scheduler_state()}
+
+
+@app.post("/api/scrape/config")
+async def set_scrape_config(payload: SyncConfigPayload):
+    state = update_auto_sync(payload.enabled, payload.interval_minutes)
+    return {"scheduler": state}
 
 
 @app.get("/api/market/ticker")

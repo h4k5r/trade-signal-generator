@@ -125,6 +125,21 @@ export function App() {
     }
   }, [fetchData, sinceIso]);
 
+  const handleUpdateAutoSync = useCallback(
+    async (enabled: boolean, intervalMinutes: number) => {
+      const res = await fetch("/api/scrape/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled, interval_minutes: intervalMinutes }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.scheduler) setScheduler(data.scheduler);
+      }
+    },
+    []
+  );
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
@@ -173,7 +188,8 @@ export function App() {
         searchInputRef={searchInputRef}
         scheduler={scheduler}
         isRefreshing={isRefreshing}
-        onRefresh={handleManualRefresh}
+        onRefresh={() => handleManualRefresh()}
+        onUpdateAutoSync={handleUpdateAutoSync}
         quotes={quotes}
         signals={signals}
         onQuickTickerFilter={setSearchQuery}

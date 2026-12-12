@@ -28,6 +28,7 @@ export interface SchedulerState {
   last_run_at: string | null;
   next_run_at: string | null;
   is_running: boolean;
+  auto_sync_enabled: boolean;
   interval_minutes: number;
 }
 
