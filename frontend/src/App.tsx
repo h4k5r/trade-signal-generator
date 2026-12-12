@@ -21,10 +21,11 @@ export function App() {
   const [quotes, setQuotes] = useState<MarketQuote[]>([]);
   const [signals, setSignals] = useState<SignalsSummary | null>(null);
 
-  const [selectedSource, setSelectedSource] = useState("ALL");
+  const [selectedSources, setSelectedSources] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [selectedSentiment, setSelectedSentiment] = useState("ALL");
   const [selectedImpact, setSelectedImpact] = useState("ALL");
+  const [sinceIso, setSinceIso] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedArticle, setSelectedArticle] = useState<Article | null>(null);
   const [loading, setLoading] = useState(true);
@@ -39,14 +40,15 @@ export function App() {
         limit: String(PAGE_SIZE),
         offset: String(offset),
       });
-      if (selectedSource !== "ALL") params.set("source", selectedSource);
+      if (selectedSources.length > 0) params.set("source", selectedSources.join(","));
       if (selectedCategory !== "ALL") params.set("category", selectedCategory);
       if (selectedSentiment !== "ALL") params.set("sentiment", selectedSentiment);
       if (selectedImpact !== "ALL") params.set("impact", selectedImpact);
+      if (sinceIso) params.set("since", sinceIso);
       if (searchQuery.trim()) params.set("q", searchQuery.trim());
       return params;
     },
-    [selectedSource, selectedCategory, selectedSentiment, selectedImpact, searchQuery]
+    [selectedSources, selectedCategory, selectedSentiment, selectedImpact, sinceIso, searchQuery]
   );
 
   const fetchData = useCallback(async () => {
@@ -111,15 +113,17 @@ export function App() {
     }
   }, [articles.length, buildParams, total]);
 
-  const handleManualRefresh = useCallback(async () => {
+  const handleManualRefresh = useCallback(async (overrideSince?: string) => {
     setIsRefreshing(true);
     try {
-      await fetch("/api/scrape/refresh", { method: "POST" });
+      const targetSince = overrideSince !== undefined ? overrideSince : sinceIso;
+      const qs = targetSince ? `?since=${encodeURIComponent(targetSince)}` : "";
+      await fetch(`/api/scrape/refresh${qs}`, { method: "POST" });
       await fetchData();
     } finally {
       setIsRefreshing(false);
     }
-  }, [fetchData]);
+  }, [fetchData, sinceIso]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -155,6 +159,12 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [articles, selectedArticle, handleManualRefresh]);
 
+  const handleToggleSource = useCallback((source: string) => {
+    setSelectedSources((prev) =>
+      prev.includes(source) ? prev.filter((s) => s !== source) : [...prev, source]
+    );
+  }, []);
+
   return (
     <div className="h-screen w-screen flex flex-col bg-terminal-bg text-terminal-text overflow-hidden">
       <TopBar
@@ -170,14 +180,19 @@ export function App() {
       />
       <main className="flex-1 flex min-h-0 overflow-hidden">
         <Sidebar
-          selectedSource={selectedSource}
-          onSelectSource={setSelectedSource}
+          selectedSources={selectedSources}
+          onToggleSource={handleToggleSource}
+          onSetSources={setSelectedSources}
           selectedCategory={selectedCategory}
           onSelectCategory={setSelectedCategory}
           selectedSentiment={selectedSentiment}
           onSelectSentiment={setSelectedSentiment}
           selectedImpact={selectedImpact}
           onSelectImpact={setSelectedImpact}
+          sinceIso={sinceIso}
+          onChangeSince={setSinceIso}
+          onBackfill={() => handleManualRefresh(sinceIso)}
+          isRefreshing={isRefreshing}
           sources={sources}
         />
         <NewsWire

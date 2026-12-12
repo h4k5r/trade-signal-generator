@@ -56,6 +56,8 @@ async def list_news(
     sentiment: Optional[str] = Query(default=None),
     impact: Optional[str] = Query(default=None),
     q: Optional[str] = Query(default=None),
+    since: Optional[str] = Query(default=None),
+    until: Optional[str] = Query(default=None),
     limit: int = Query(default=100, ge=1, le=300),
     offset: int = Query(default=0, ge=0),
 ):
@@ -65,6 +67,8 @@ async def list_news(
         sentiment=sentiment,
         impact=impact,
         q=q,
+        since=since,
+        until=until,
         limit=limit,
         offset=offset,
     )
@@ -74,6 +78,8 @@ async def list_news(
         sentiment=sentiment,
         impact=impact,
         q=q,
+        since=since,
+        until=until,
     )
     return {
         "items": items,
@@ -97,8 +103,8 @@ async def list_sources():
 
 
 @app.post("/api/scrape/refresh")
-async def trigger_refresh():
-    result = await run_all_scrapers()
+async def trigger_refresh(since: Optional[str] = Query(default=None)):
+    result = await run_all_scrapers(since=since)
     return {"result": result, "scheduler": get_scheduler_state()}
 
 

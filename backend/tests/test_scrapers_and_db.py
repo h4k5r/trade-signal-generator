@@ -79,6 +79,13 @@ def test_db_deduplication_and_filtering(tmp_path):
     assert len(nse_only) == 1
     assert nse_only[0]["ticker"] == "RELIANCE"
 
+    multi_src = query_articles(source="NSE,BSE", db_path=db_file)
+    assert len(multi_src) == 2
+
+    since_filtered = query_articles(since="2026-12-12T04:10:00+00:00", db_path=db_file)
+    assert len(since_filtered) == 1
+    assert since_filtered[0]["source"] == "BSE"
+
     search_tcs = query_articles(q="Earnings", db_path=db_file)
     assert len(search_tcs) == 1
     assert search_tcs[0]["source"] == "BSE"

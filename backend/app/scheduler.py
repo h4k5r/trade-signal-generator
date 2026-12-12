@@ -23,9 +23,16 @@ _state: dict[str, Any] = {
 }
 
 
-async def run_all_scrapers() -> dict[str, Any]:
+async def run_all_scrapers(since: Optional[str] = None) -> dict[str, Any]:
     if _scrape_lock.locked():
         return {"status": "already_running"}
+
+    since_dt: Optional[datetime] = None
+    if since:
+        try:
+            since_dt = datetime.fromisoformat(since.replace("Z", "+00:00"))
+        except ValueError:
+            since_dt = None
 
     async with _scrape_lock:
         _state["is_running"] = True
@@ -45,7 +52,7 @@ async def run_all_scrapers() -> dict[str, Any]:
                 summary[source] = {"status": status, "added": added, "errors": errors}
 
             try:
-                bse_items = await fetch_bse_announcements()
+                bse_items = await fetch_bse_announcements(since_dt=since_dt)
                 bse_added = insert_articles(bse_items)
                 record_scrape_run(source="BSE", status="ok", items_added=bse_added)
                 summary["BSE"] = {"status": "ok", "added": bse_added, "errors": []}

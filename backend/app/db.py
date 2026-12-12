@@ -178,13 +178,21 @@ def _build_where(
     sentiment: Optional[str] = None,
     impact: Optional[str] = None,
     q: Optional[str] = None,
+    since: Optional[str] = None,
+    until: Optional[str] = None,
 ) -> tuple[str, list[Any]]:
     clauses: list[str] = []
     params: list[Any] = []
 
     if source and source != "ALL":
-        clauses.append("source = ?")
-        params.append(source.upper())
+        sources_list = [s.strip().upper() for s in source.split(",") if s.strip()]
+        if len(sources_list) == 1:
+            clauses.append("source = ?")
+            params.append(sources_list[0])
+        elif len(sources_list) > 1:
+            placeholders = ",".join("?" for _ in sources_list)
+            clauses.append(f"source IN ({placeholders})")
+            params.extend(sources_list)
     if category and category != "ALL":
         clauses.append("category = ?")
         params.append(category.upper())
@@ -194,6 +202,12 @@ def _build_where(
     if impact and impact != "ALL":
         clauses.append("impact = ?")
         params.append(impact.upper())
+    if since:
+        clauses.append("published_at >= ?")
+        params.append(since.strip())
+    if until:
+        clauses.append("published_at <= ?")
+        params.append(until.strip())
     if q:
         like = f"%{q.strip()}%"
         clauses.append("(title LIKE ? OR summary LIKE ? OR ticker LIKE ?)")
@@ -209,11 +223,13 @@ def query_articles(
     sentiment: Optional[str] = None,
     impact: Optional[str] = None,
     q: Optional[str] = None,
+    since: Optional[str] = None,
+    until: Optional[str] = None,
     limit: int = 100,
     offset: int = 0,
     db_path: Optional[str] = None,
 ) -> list[dict[str, Any]]:
-    where_sql, params = _build_where(source, category, sentiment, impact, q)
+    where_sql, params = _build_where(source, category, sentiment, impact, q, since, until)
     sql = f"""
         SELECT id, title, summary, url, attachment_url, source, category,
                ticker, sentiment, event_type, impact, decision_cue,
@@ -236,9 +252,11 @@ def count_articles(
     sentiment: Optional[str] = None,
     impact: Optional[str] = None,
     q: Optional[str] = None,
+    since: Optional[str] = None,
+    until: Optional[str] = None,
     db_path: Optional[str] = None,
 ) -> int:
-    where_sql, params = _build_where(source, category, sentiment, impact, q)
+    where_sql, params = _build_where(source, category, sentiment, impact, q, since, until)
     with get_conn(db_path) as conn:
         row = conn.execute(
             f"SELECT COUNT(*) AS cnt FROM articles {where_sql}", params

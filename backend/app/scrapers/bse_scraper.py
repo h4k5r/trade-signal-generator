@@ -1,6 +1,6 @@
 import logging
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Optional
 
 import httpx
 
@@ -76,20 +76,25 @@ def parse_bse_payload(payload: dict[str, Any], max_items: int = 60) -> list[dict
     return articles
 
 
-async def fetch_bse_announcements() -> list[dict[str, Any]]:
+async def fetch_bse_announcements(since_dt: Optional[datetime] = None) -> list[dict[str, Any]]:
     ist = timezone(timedelta(hours=5, minutes=30))
     now_ist = datetime.now(ist)
 
+    if since_dt is not None:
+        start_ist = since_dt.astimezone(ist) if since_dt.tzinfo else since_dt.replace(tzinfo=ist)
+        days_back = min(max((now_ist.date() - start_ist.date()).days, 1), 14)
+    else:
+        days_back = 2
+
+    all_items: list[dict[str, Any]] = []
     async with httpx.AsyncClient(
         headers=BSE_HEADERS,
         timeout=settings.http_timeout_seconds,
         follow_redirects=True,
     ) as client:
-        # Warm up session cookies on BSE corporate announcements page
         await client.get(BSE_WARMUP_URL)
 
-        # Check today, then step back up to 3 days (covers weekends/holidays)
-        for day_offset in range(0, 4):
+        for day_offset in range(0, days_back + 1):
             target_date = (now_ist - timedelta(days=day_offset)).strftime("%Y%m%d")
             params = {
                 "pageno": "1",
@@ -105,6 +110,8 @@ async def fetch_bse_announcements() -> list[dict[str, Any]]:
             resp.raise_for_status()
             data = resp.json()
             items = parse_bse_payload(data, max_items=settings.max_articles_per_feed)
-            if items:
-                return items
-    return []
+            all_items.extend(items)
+            # Default scheduled scrape stops once it has at least one active day
+            if since_dt is None and all_items:
+                break
+    return all_items
